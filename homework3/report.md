@@ -1,12 +1,12 @@
 # 41443147
 
-作業二
+作業三
 
 ## 解題說明
 
-1. 實作Polynomial類別的ADT、如作業二圖1和圖2中的private資料成員。
-2. 寫一個 C++ 函式用來輸出和輸入多項式。函式可多載<< 跟 >> 運算子。
-3. 實作Add、Mult、Eval三個功能。
+1. 依序實作 ChainNode、ChainIterator、Chain 與帶有標頭節點的環狀鏈結串列 CircularListWithHeader 樣板類別，並整合可用空間串列（Available Space List）進行節點回收管理。
+2. 實作 Polynomial 樣板類別，以帶有標頭節點的環狀鏈結串列儲存多項式的非零項（包含係數 coef、指數 exp 與鏈結指標 link）。
+3. 實作多項式的完整運算與操作介面：（operator>>）、（operator<<）、（Copy Constructor）、（operator=）、（Destructor）、（operator+）、（operator-）、（operator*）、（Evaluate）。
 
 ### 解題策略
 
