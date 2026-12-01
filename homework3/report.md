@@ -463,11 +463,11 @@ private:
 int main() {
     Polynomial<int> p1, p2;
 
-    cout<<"=== 請輸入多項式 P1 (格式: 項數n c1 e1 c2 e2 ...) ===\n";
+    cout<<"=== 輸入多項式 P1 (格式: 項數n c1 e1 c2 e2 ...) ===\n";
     cout<<"範例: 3 4 5 -2 2 7 0  (代表 4X^5 - 2X^2 + 7)\nP1=  ";
     cin>>p1;
 
-    cout<<"\n=== 請輸入多項式 P2 (格式: 項數n c1 e1 c2 e2 ...) ===\n";
+    cout<<"\n=== 輸入多項式 P2 (格式: 項數n c1 e1 c2 e2 ...) ===\n";
     cout<<"範例: 3 -4 5 5 2 3 1  (代表 -4X^5 + 5X^2 + 3X)\nP2=  ";
     cin>>p2;
 
@@ -478,7 +478,7 @@ int main() {
 
     int choice;
     do {
-        cout<<"\n==============================\n請選擇要執行的項目：\n";
+        cout<<"\n==============================\n選擇要執行的項目：\n";
         cout<<"1. 多項式相加 (P1 + P2)\n";
         cout<<"2. 多項式相減 (P1 - P2)\n";
         cout<<"3. 多項式相乘 (P1 * P2)\n";
@@ -505,17 +505,17 @@ int main() {
             }
             case 4: {
                 float x;
-                cout << "\n請輸入要代入的 x 值: ";
+                cout << "\n輸入要代入的 x 值: ";
                 cin >> x;
                 cout << "P1(" << x << ") = " << p1.Evaluate(x) << "\n";
                 cout << "P2(" << x << ") = " << p2.Evaluate(x) << "\n";
                 break;
             }
             case 0:
-                cout << "\n程式已結束。\n";
+                cout << "\n程式結束。\n";
                 break;
             default:
-                cout << "\n無效的選項，請重新選擇\n";
+                cout << "\n無效的選項，重新選擇\n";
                 break;
         }
     } while (choice != 0);
