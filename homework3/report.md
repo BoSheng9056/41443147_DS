@@ -39,7 +39,7 @@
 #include<string>
 using namespace std;
 
-//宣告三個class (前向宣告，讓 friend 宣告能互相識別)
+//宣告三個class
 template <class T> class Chain;
 template <class T> class ChainIterator;
 template <class T> class CircularListWithHeader;
@@ -72,24 +72,24 @@ public:
         current = startNode;
     }
 
-    //解參考運算子：取得目前節點的資料或位址
+    //取得目前節點的資料或位址
     T& operator*() const { return current->data; }
     T* operator->() const { return &current->data; }
 
-    //前置遞增 (++it)：移動到下一個節點並回傳自己
+    //移動到下一個節點並回傳自己
     ChainIterator& operator++() {
         current = current->link;
         return *this;
     }
 
-    //後置遞增 (it++)：先保存原位置，移動後回傳舊位置
+    //先保存原位置 移動後回傳舊位置
     ChainIterator operator++(int) {
         ChainIterator old = *this;
         current = current->link;
         return old;
     }
 
-    //比較兩個迭代器是否指向同一個節點 (用於判斷是否走完一圈回到 head)
+    //比較兩個迭代器是否指向同一個節點
     bool operator!=(const ChainIterator right) const {
         return current != right.current;
     }
@@ -97,7 +97,7 @@ public:
         return current == right.current;
     }
 
-    //允許直接用 while(it) 判斷指標是否為空
+    //判斷指標是否為空
     operator bool() const {
         return current != NULL;
     }
@@ -167,12 +167,12 @@ public:
         RetNode(head);
     }
 
-    //設定標頭節點內部資料 (例如將 exp 設為 -1 作為哨兵)
+    //設定標頭節點內部資料 例如將 exp 設為 -1
     void SetHeaderData(const T& e) {
         head->data = e;
     }
 
-    //向可用空間串列 (av) 取得節點 若 av 為空才向系統 new 新記憶體
+    //向可用空間串列 av 取得節點 若 av 為空才向系統 new 新記憶體
     static ChainNode<T>* GetNode() {
         ChainNode<T>* x;
         if (av != NULL) {
@@ -426,7 +426,7 @@ public:
             T c = xi->coef;
             int e = xi->exp;
 
-            //處理正負號顯示 (首項為正不印 +，其餘項依正負印出 " + " 或 " - ")
+            //處理正負號顯示 (依正負印出 " + " 或 " - ")
             if (isFirst) {
                 if (c < 0) os << "-";
             } else {
@@ -528,14 +528,16 @@ int main() {
 
 ## 效能分析
 
-| 運算or函式 |   時間複雜度(Time)   | 空間複雜度(Space) |             說明              |
-| ---------- | -----------------  | ---------------- | ------------------------------ |
-| newTerm()  | $O(1)$/最壞 $O(n)$ | $O(n)$            | 擴充記憶體時需複製原n個項目      |
-| Add()      | $O(m+n)$           | $O(m+n)$         | m、n分別為兩多項式的非零項的數量  |
-| Mult()     | $O(m * n * k)$     | $O(m+n)$         | k是目前結果多項式的項數          |
-| Eval()     | $O(nlog E)$        | $O(1)$           | E是最大指數，其取決於 $pow$ 計算 |
-| operator>> | $O(n)$             | $O(n)$           | n為輸入行內解析出的總項數        |
-| operator<< | $O(n)$             | $O(1)$           | 單次印出所有非零項               |
+|         運算or函式         |   時間複雜度(Time)   | 空間複雜度(Space)  |                     說明                       |
+| ------------------------- | -------------------- | ---------------- | ---------------------------------------------- |
+| GetNode() / RetNode()     | $$O(1)$$             | $$O(1)$$         | 直接對可用空間串列 av 前端進行指標操作            |
+| Clear()                   | $$O(1)$$             | $$O(1)$$         | 透過 last 與 head 指標一次將整條環狀串列接回 av   |
+| operator=                 | $$O(n)$$             | $$O(n)$$         | 需走訪並逐一複製來源多項式的 $n$ 個節點           |
+| operator+ / operator-     | $$O(m+n)$$           | $$O(m+n)$$       | $m, n$ 分別為兩多項式的非零項個數，各走訪一輪     |
+| operator*                 | $O(m * n * (m+n))$ | $$O(m * n)$$     | $m$ 項分別乘上 $n$ 項產生部分多項式並進行累加合併 |
+| Evaluate()                | $$O(n \log E)$$      | $O(1)$           | $E$ 為最大指數，取決於標準函式庫 pow 計算複雜度   |
+| operator>>                | $O(n)$               | $O(n)$           | 依序讀取 $n$ 組係數與指數並配置節點              |
+| operator<<                | $O(n)$               | $O(1)$           | 使用迭代器走訪環狀串列一圈印出所有非零項          |
 
 ## 測試與驗證
 
