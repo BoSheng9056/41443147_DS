@@ -538,18 +538,18 @@ int main() {
 
 設 $n = \max(\text{row}, \text{col})$，$t$ 為矩陣中的非零項總數（$0 \le t \le n^2$）。
 
-| 運算or函式 | 時間複雜度(Time) | 空間複雜度(Space) | 說明 |
-| --- | --- | --- | --- |
-| GetNode() | $O(1)$ | $O(1)$ | 直接從可用空間串列 `av` 前端取出節點或 `new` |
-| ~Matrix() | $O(n)$ | $O(1)$ | 透過 `right` 與 `next` 指標逐列將節點一次掛回 `av` |
-| BuildFromTriples() | $O(n + t)$ | $O(n + t)$ | 建立 $p = \max(r, c)$ 個表頭並將 $t$ 個非零項串進列與行 |
-| CollectTriples() | $O(n + t)$ | $O(t)$ | 走訪所有表頭與非零元素收集成三元組陣列 |
-| Matrix(const Matrix&) / operator= | $O(n + t)$ | $O(n + t)$ | 收集非零項並重新呼叫 `BuildFromTriples()` 深拷貝 |
-| operator+ / operator- | $O(n + t)$ | $O(n + t)$ | 雙指標合併兩個已排序的三元組陣列再重建結果 |
-| operator* | $O(n^2 + n \cdot t)$ | $O(n^2)$ | 直接沿著 A 的列與 B 的行做內積，暫存陣列配置 `rA * cB` |
-| Transpose() | $O(n \cdot (n + t))$ | $O(n + t)$ | 依原本的 `col` 順序掃描全部列並交換行列重建 |
-| operator>> | $O(n + t)$ | $O(n + t)$ | 依序讀入 $t$ 筆三元組並建立十字環狀串列 |
-| operator<< | $O(n^2)$ | $O(1)$ | 雙層迴圈走訪所有 `(i, j)` 座標，非零印值、其餘補 `0` |
+| 運算or函式 | 時間複雜度(Time)         | 空間複雜度(Space) | 說明                                                               |
+| ---       | ---                      | ---               | ---                                                              |
+| GetNode() | $O(1)$                   | $O(1)$           | 直接從可用空間串列 av 前端取出節點或 new                             |
+| ~Matrix() | $O(n)$                   | $O(1)$           | 透過 right 與 next 指標逐列將節點一次掛回 av                         |
+| BuildFromTriples()                   | $O(n + t)$       | $O(n + t)$ | 建立 $p = \max(r, c)$ 個表頭並將 $t$ 個非零項串進列與行 |
+| CollectTriples()                     | $O(n + t)$       | $O(t)$ | 走訪所有表頭與非零元素收集成三元組陣列                       |
+| Matrix(const Matrix&) / operator=    | $O(n + t)$       | $O(n + t)$ | 收集非零項並重新呼叫 BuildFromTriples() 深拷貝          |
+| operator+ / operator-                | $O(n + t)$       | $O(n + t)$ | 雙指標合併兩個已排序的三元組陣列再重建結果               |
+| operator* | $O(n^2 + n \cdot t)$     | $O(n^2)$         | 直接沿著 A 的列與 B 的行做內積，暫存陣列配置 rA * cB                  |
+| Transpose() | $O(n \cdot (n + t))$   | $O(n + t)$       | 依原本的 col 順序掃描全部列並交換行列重建                             |
+| operator>> | $O(n + t)$              | $O(n + t)$       | 依序讀入 $t$ 筆三元組並建立十字環狀串列                               |
+| operator<< | $O(n^2)$                | $O(1)$           | 雙層迴圈走訪所有 (i, j) 座標，非零印值、其餘補 0                      |
 
 ## 測試與驗證
 
