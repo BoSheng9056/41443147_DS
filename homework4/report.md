@@ -4,24 +4,34 @@
 
 ## 解題說明
 
-1. 依序實作 ChainNode、ChainIterator、Chain 與帶有標頭節點的環狀鏈結串列 CircularListWithHeader 樣板類別，並整合可用空間串列（Available Space List）進行節點回收管理。
-2. 實作 Polynomial 樣板類別，以帶有標頭節點的環狀鏈結串列儲存多項式的非零項（包含係數 coef、指數 exp 與鏈結指標 link）。
-3. 實作多項式的完整運算與操作介面：（operator>>）、（operator<<）、（Copy Constructor）、（operator=）、（Destructor）、（operator+）、（operator-）、（operator*）、（Evaluate）。
+本作業使用十字環狀鏈結串列實作稀疏矩陣（`Matrix` 與 `MatrixNode`），並完成以下實作功能：
+
+- **`operator>>`**：輸入矩陣維度與非零項三元組，建立環狀鏈結串列
+- **`operator<<`**：以二維矩陣格式輸出矩陣內容（非零處印數值，其餘補 `0`）
+- **`Matrix(const Matrix& a)`**：複製建構子（深拷貝）
+- **`operator=`**：指派運算子（先釋放舊空間再深拷貝）
+- **`~Matrix()`**：解構子（將節點回收至可用空間串列 `av`）
+- **`operator+`**：矩陣相加
+- **`operator-`**：矩陣相減
+- **`operator*`**：矩陣相乘
+- **`Transpose()`**：矩陣轉置
+- **主程式選單**：提供互動式操作介面測試各項功能
 
 ### 解題策略
 
-#### 1. 可用空間串列（Available Space List）記憶體管理
-- 在 CircularListWithHeader 中維護靜態指標 av，配置新節點時優先透過 GetNode() 從 av 串列取出舊節點重複利用，僅在 av == NULL 時才向系統呼叫 new 配置新記憶體。
-- 清空多項式或執行解構子時，透過 Clear() 直接修改首尾指標將整段節點串接回 av 串列前端，使整條多項式的節點回收時間複雜度降至 $O(1)$，並在程式結束前呼叫 FreeAvailableList() 統一釋放記憶體。
-#### 2.運算子多載與輸入處理
-##### A. 輸入運算子
-- 依照題目外部表示法格式 $n, c_1, e_1, c_2, e_2, ..., c_n, e_n$，先讀取總項數 $n$，再透過迴圈依序讀入 $n$ 組係數 c 與指數 e
-- 若係數 c != 0，則呼叫 InsertBack() 將該項插入環狀串列尾端。
-##### B. 輸出運算子
-- 根據指數e分為三種輸出
-    - $e=0$ : 輸出 $c$ (常數項)
-    - $e=1$ : 輸出 $cX$ (一次方)
-    - $e>1$ : 輸出 $cX^e$ (比一次多的次方)
+#### 1. 十字環狀鏈結串列與可用空間串列（`av`）記憶體管理
+- 在 `MatrixNode` 中利用 `head` 布林值區分表頭節點（`H0, H1...`）與元素節點／總表頭（`H`），並透過 `union` 讓表頭節點的 `next` 指標與元素節點的 `triple` 共用記憶體空間。
+- 在 `Matrix` 中維護靜態指標 `av`，配置新節點時優先透過 `GetNode()` 從 `av` 串列頭部取出舊節點重複利用，僅在 `av == NULL` 時才向系統 `new` 新節點。
+- 執行解構子 `~Matrix()` 時，照課本 Program 4.31 的方式逐列修改 `right` 指標，直接將整條 row 的節點掛回 `av` 前端，減少反覆配置與釋放記憶體的成本。
+
+#### 2. 運算子多載與輸入／輸出處理
+##### A. 輸入運算子（`operator>>`）
+- 第一行先讀入矩陣總列數、總行數與非零項數 `(rows, cols, terms)`，接著依序讀入 `terms` 筆 `(row, col, value)`。
+- 統一交由 `BuildFromTriples()` 過濾掉 0 值後，借用 `head[t.col]->next` 暫存該行尾端節點，走訪一次就同時接好橫向 `right` 與縱向 `down` 環狀串列，最後再把所有表頭節點用 `next` 串回 `headnode`。
+##### B. 輸出運算子（`operator<<`）
+- 沿著表頭 `next` 逐列走訪，再用 `right` 比對座標 `(i, j)`：
+  - 若座標對上非零節點：輸出該節點的數值 `value`。
+  - 其餘位置：補輸出 `0`，以完整的二維矩陣格式呈現。
 
 ## 程式實作
 
