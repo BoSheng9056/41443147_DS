@@ -539,7 +539,7 @@ int main() {
 設 $n = \max(\text{row}, \text{col})$，$t$ 為矩陣中的非零項總數（$0 \le t \le n^2$）。
 
 | 運算or函式 | 時間複雜度(Time) | 空間複雜度(Space) | 說明 |
-| :--- | :---: | :---: | :--- |
+| --- | --- | --- | --- |
 | GetNode() | $O(1)$ | $O(1)$ | 直接從可用空間串列 `av` 前端取出節點或 `new` |
 | ~Matrix() | $O(n)$ | $O(1)$ | 透過 `right` 與 `next` 指標逐列將節點一次掛回 `av` |
 | BuildFromTriples() | $O(n + t)$ | $O(n + t)$ | 建立 $p = \max(r, c)$ 個表頭並將 $t$ 個非零項串進列與行 |
