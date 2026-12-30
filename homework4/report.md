@@ -28,500 +28,498 @@
 以下為程式碼：
 
 ```cpp
-#include<algorithm>
-#include<cmath>
-#include<cstdio>
-#include<cstring>
-#include<cstdlib>
-#include<fstream>
-#include<iostream>
-#include<sstream>
-#include<string>
+#include <algorithm>
+#include <iostream>
 using namespace std;
 
-//宣告三個class
-template <class T> class Chain;
-template <class T> class ChainIterator;
-template <class T> class CircularListWithHeader;
-
-//=====template <class T> class ChainNode======
-template <class T>
-class ChainNode {
-    friend class Chain<T>;
-    friend class ChainIterator<T>;
-    friend class CircularListWithHeader<T>;
-    template <class U> friend class Polynomial;
-public:
-    ChainNode() : link(NULL) {}
-    ChainNode(const T& element, ChainNode<T>* next = NULL) {
-        data = element;
-        link = next;
-    }
-private:
-    T data;             //節點資料 (在多項式中存放 Term 結構)
-    ChainNode<T>* link; //指向下一個節點的指標
-};
-//==========================================
-
-
-//=====template <class T> class ChainIterator=====
-template <class T>
-class ChainIterator {
-public:
-    ChainIterator(ChainNode<T>* startNode = NULL) {
-        current = startNode;
-    }
-
-    //取得目前節點的資料或位址
-    T& operator*() const { return current->data; }
-    T* operator->() const { return &current->data; }
-
-    //移動到下一個節點並回傳自己
-    ChainIterator& operator++() {
-        current = current->link;
-        return *this;
-    }
-
-    //先保存原位置 移動後回傳舊位置
-    ChainIterator operator++(int) {
-        ChainIterator old = *this;
-        current = current->link;
-        return old;
-    }
-
-    //比較兩個迭代器是否指向同一個節點
-    bool operator!=(const ChainIterator right) const {
-        return current != right.current;
-    }
-    bool operator==(const ChainIterator right) const {
-        return current == right.current;
-    }
-
-    //判斷指標是否為空
-    operator bool() const {
-        return current != NULL;
-    }
-
-private:
-    ChainNode<T>* current; //目前迭代器所在的節點位置
+// ***紀錄矩陣的總資訊 (總列數, 總行數, 非零項數)
+struct Triple {
+    int row, col, value;
 };
 
-//==========================================
+class Matrix;
+// *****同時用於表頭節點 (header node) 與非零元素節點 (element node)
+class MatrixNode {
+    friend class Matrix;
+    friend istream& operator>>(istream&, Matrix&);
+    friend ostream& operator<<(ostream&, const Matrix&);
+private:
+    MatrixNode *down, *right; //down 指向同列(column)下一個節點，right 指向同行(row)下一個節點
+    bool head;                //true 代表是列/行表頭節點 H0, H1...；false 代表是元素節點或總表頭 H
+    union {                   //聯集，節省記憶體空間
+        MatrixNode *next;
+        Triple triple;        //存放 (row,col,value)
+    };
+    MatrixNode(bool b, Triple *t = NULL);
+};
 
-//=====template <class T> class Chain======
-template <class T>
-class Chain {
-public:
-    typedef ChainIterator<T> iterator; //定義迭代器型別別名
-
-    Chain() : first(NULL), last(NULL) {}
-
-    // 解構子
-    ~Chain() {
-        ChainNode<T>* next;
-        while (first != NULL) {
-            next = first->link;
-            delete first;
-            first = next;
-        }
+// ******MatrixNode 建構子
+MatrixNode::MatrixNode(bool b, Triple *t) {
+    head = b;
+    if (b) {
+        //表頭節點初始化：自己指向自己，形成空環狀串列
+        right = down = this;
+        next = this;
+    } else {
+        //元素節點或總表頭節點：複製傳入的 Triple 資料
+        triple = *t;
+        right = down = this;
     }
+}
 
-    //從串列尾端新增節點
-    void InsertBack(const T& e) {
-        ChainNode<T>* newNode = new ChainNode<T>(e, NULL);
-        if (first == NULL) {
-            first = last = newNode;
+// *****稀疏矩陣類別
+class Matrix {
+    friend istream& operator>>(istream&, Matrix&);
+    friend ostream& operator<<(ostream&, const Matrix&);
+public:
+    Matrix() : headnode(NULL) {}        //預設建構子
+    Matrix(const Matrix& a);            //複製建構子
+    ~Matrix();                          //解構子（將節點回收到 av 串列）
+    Matrix& operator=(const Matrix& a); //指派運算子
+
+    Matrix operator+(const Matrix& b) const; //矩陣相加
+    Matrix operator-(const Matrix& b) const; //矩陣相減
+    Matrix operator*(const Matrix& b) const; //矩陣相乘
+    Matrix Transpose() const;                //矩陣轉置
+
+private:
+    MatrixNode *headnode;   //指向矩陣的總表頭節點 H
+    static MatrixNode *av;  //靜態可用空間串列，所有 Matrix 共用
+
+    static MatrixNode* GetNode(bool b, Triple *t = NULL);                           //向 av 串列或系統取得新節點
+    static Matrix BuildFromTriples(int rows, int cols, Triple* triples, int count); //由三元組陣列建立環狀鏈結串列
+    void CollectTriples(Triple*& out, int& count) const;                            //收集所有非零元素到動態陣列
+};
+
+// ***初始化靜態成員 av
+MatrixNode* Matrix::av = NULL;
+
+// ***優先從 av 取用，沒有才 new
+MatrixNode* Matrix::GetNode(bool b, Triple *t) {
+    MatrixNode *x;
+    if (av) {
+        //從 av 頭部取出節點重複使用
+        x = av;
+        av = av->right;
+        x->head = b;
+        if (b) {
+            x->right = x->down = x;
+            x->next = x;
         } else {
-            last->link = newNode;
-            last = newNode;
+            x->triple = *t;
+            x->right = x->down = x;
+        }
+    } else {
+        x = new MatrixNode(b, t);
+    }
+    return x;
+}
+
+// ***解構子：將整張矩陣的節點串接到 av 串列回收
+Matrix::~Matrix() {
+    if (!headnode) return;
+    MatrixNode *x = headnode->right; //x 從 H0 開始
+    headnode->right = av;            //總表頭 H 接到 av 前面
+    av = headnode;
+    while (x != headnode) {          //逐列 (row) 回收
+        MatrixNode *y = x->right;    //y 記住該列第一個元素
+        x->right = av;               //整條 row 掛到 av 前端
+        av = y;
+        x = x->next;                 //移往下一個表頭節點 (H1, H2...)
+    }
+    headnode = NULL;
+}
+
+// *****由三元組陣列建構完整的矩陣環狀串列
+Matrix Matrix::BuildFromTriples(int rows, int cols, Triple* triples, int count) {
+    Matrix matrix;
+    //過濾掉數值為 0 的無效項
+    int nzCount = 0;
+    for (int i = 0; i < count; i++) {
+        if (triples[i].value != 0) nzCount++;
+    }
+
+    Triple* nonzero = (nzCount > 0) ? new Triple[nzCount] : NULL;
+    int idx = 0;
+    for (int i = 0; i < count; i++) {
+        if (triples[i].value != 0) {
+            nonzero[idx++] = triples[i];
         }
     }
 
-    iterator Begin() const { return iterator(first); } //回傳第一個資料節點
-    iterator End() const { return iterator(NULL); }    //單向串列結尾為 NULL
+    //建立總表頭節點 H，記錄 (總列數, 總行數, 非零項總數)
+    Triple s;
+    s.row = rows;
+    s.col = cols;
+    s.value = nzCount;
 
-private:
-    ChainNode<T>* first; //指向首節點
-    ChainNode<T>* last;  //指向尾節點
-};
-//==========================================
-
-//CircularListWithHeader<T>
-//==========================================
-template <class T>
-class CircularListWithHeader {
-    template <class U> friend class Polynomial;
-public:
-    typedef ChainIterator<T> iterator;
-
-    //建構子 配置一個標頭節點 (head) 並讓它自己指向自己形成空環狀串列
-    CircularListWithHeader() {
-        head = GetNode();
-        head->link = head;
-        last = head;
+    int p = max(s.row, s.col); //表頭節點數量取 max(rows, cols)
+    matrix.headnode = GetNode(false, &s);
+    if (p == 0) {
+        matrix.headnode->right = matrix.headnode;
+        delete[] nonzero;
+        return matrix;
     }
 
-    //解構子 歸還所有資料節點至 av list最後再歸還 head 節點
-    ~CircularListWithHeader() {
-        Clear();
-        RetNode(head);
+    //建立 p 個表頭節點 H[0] ~ H[p-1]
+    MatrixNode **head = new MatrixNode*[p];
+    for (int i = 0; i < p; i++) {
+        head[i] = GetNode(true, NULL);
     }
 
-    //設定標頭節點內部資料 例如將 exp 設為 -1
-    void SetHeaderData(const T& e) {
-        head->data = e;
-    }
-
-    //向可用空間串列 av 取得節點 若 av 為空才向系統 new 新記憶體
-    static ChainNode<T>* GetNode() {
-        ChainNode<T>* x;
-        if (av != NULL) {
-            x = av;
-            av = av->link;
-            x->link = NULL;
-        } else {
-            x = new ChainNode<T>();
+    //逐筆將非零元素同時串入對應的 row 與 col 串列
+    int currentRow = 0;
+    MatrixNode *last = head[0]; //last 指向目前這一列 (row) 的最後一個節點
+    for (int i = 0; i < nzCount; i++) {
+        Triple t = nonzero[i];
+        if (t.row > currentRow) {
+            //換列時，先把上一列的尾巴指回該列頭形成環狀
+            last->right = head[currentRow];
+            currentRow = t.row;
+            last = head[currentRow];
         }
-        return x;
+        //新節點串接到 row 尾端 (right 方向)
+        last = last->right = GetNode(false, &t);
+        //借用 head[t.col]->next 暫存該行 (col) 目前的最後一個節點
+        head[t.col]->next->down = last;
+        head[t.col]->next = last;
     }
+    //關閉最後一列的環狀串列
+    last->right = head[currentRow];
 
-    //將單一節點歸還至可用空間串列 av 的最前端
-    static void RetNode(ChainNode<T>*& x) {
-        if (x != NULL) {
-            x->link = av;
-            av = x;
-            x = NULL;
+    //關閉每一行 (col) 的環狀串列 (尾巴 down 指回 head[i])
+    for (int i = 0; i < s.col; i++) {
+        head[i]->next->down = head[i];
+    }
+    //將所有表頭節點用 next 串成環狀：H0 -> H1 -> ... -> H[p-1] -> H
+    for (int i = 0; i < p - 1; i++) {
+        head[i]->next = head[i + 1];
+    }
+    head[p - 1]->next = matrix.headnode;
+    matrix.headnode->right = head[0]; //總表頭 H 的 right 指向 H0
+
+    delete[] head;
+    delete[] nonzero;
+    return matrix;
+}
+
+// ***收集矩陣內所有非零元素到 out 陣列中
+void Matrix::CollectTriples(Triple*& out, int& count) const {
+    count = 0;
+    out = NULL;
+    if (!headnode || headnode->triple.value == 0) return;
+
+    count = headnode->triple.value;
+    out = new Triple[count];
+    int idx = 0;
+
+    //透過 next 走訪每一個列，再用 right 走訪該列所有元素
+    MatrixNode *curRow = headnode->right;
+    while (curRow != headnode) {
+        MatrixNode *cur = curRow->right;
+        while (cur != curRow) {
+            out[idx++] = cur->triple;
+            cur = cur->right;
+        }
+        curRow = curRow->next;
+    }
+}
+
+// *****輸入矩陣 第一行輸入「列數 行數 非零項數」，接著輸入每筆非零項「row col value」
+istream& operator>>(istream& is, Matrix& matrix) {
+    Triple s;
+    if (!(is >> s.row >> s.col >> s.value)) return is;
+    Triple* triples = (s.value > 0) ? new Triple[s.value] : NULL;
+    for (int i = 0; i < s.value; i++) {
+        is >> triples[i].row >> triples[i].col >> triples[i].value;
+    }
+    matrix = Matrix::BuildFromTriples(s.row, s.col, triples, s.value);
+    delete[] triples;
+    return is;
+}
+
+// *****輸出矩陣 二維矩陣格式印出（非零處印數值，其餘補 0）
+ostream& operator<<(ostream& os, const Matrix& m) {
+    if (!m.headnode) return os;
+    int rows = m.headnode->triple.row;
+    int cols = m.headnode->triple.col;
+
+    MatrixNode *curRow = m.headnode->right;
+    for (int i = 0; i < rows; i++) {
+        MatrixNode *cur = NULL;
+        if (curRow != m.headnode) {
+            cur = curRow->right;
+        }
+        for (int j = 0; j < cols; j++) {
+            //座標對上 (i, j) 就印數值，否則印 0
+            if (cur && cur != curRow && cur->triple.row == i && cur->triple.col == j) {
+                os << cur->triple.value << " ";
+                cur = cur->right;
+            } else {
+                os << "0 ";
+            }
+        }
+        os << "\n";
+        if (curRow != m.headnode) {
+            curRow = curRow->next;
         }
     }
+    return os;
+}
 
-    //O(1) 時間清空整條環狀串列 直接將整段資料節點接上 av list (保留 head)
-    void Clear() {
-        if (head->link != head) {
-            last->link = av;       // 尾節點接上原本的 av 開頭
-            av = head->link;       // av 指向第一個資料節點
-            head->link = head;     // head 重新指向自己
-            last = head;
-        }
-    }
+// *****複製建構子 深拷貝另一個矩陣
+Matrix::Matrix(const Matrix& a) : headnode(NULL) {
+    if (!a.headnode) return;
+    Triple* triples = NULL;
+    int count = 0;
+    a.CollectTriples(triples, count);
+    Matrix temp = BuildFromTriples(a.headnode->triple.row, a.headnode->triple.col, triples, count);
+    delete[] triples;
+    headnode = temp.headnode;
+    temp.headnode = NULL; //把 temp 設為 NULL，避免 temp 解構時把節點回收
+}
 
-    //在環狀串列尾端插入新節點 並維持 last->link 指向 head
-    void InsertBack(const T& e) {
-        ChainNode<T>* newNode = GetNode();
-        newNode->data = e;
-        newNode->link = head;
-        last->link = newNode;
-        last = newNode;
-    }
-
-    //計算有效資料節點個數 (從 head->link 走到再次遇見 head 為止)
-    int Size() const {
+// *****指派運算子 先釋放舊空間，再深拷貝 a
+Matrix& Matrix::operator=(const Matrix& a) {
+    if (this == &a) return *this; //防止自我指派 (A = A)
+    this->~Matrix();
+    if (a.headnode) {
+        Triple* triples = NULL;
         int count = 0;
-        for (ChainNode<T>* curr = head->link; curr != head; curr = curr->link) {
-            count++;
-        }
-        return count;
+        a.CollectTriples(triples, count);
+        Matrix temp = BuildFromTriples(a.headnode->triple.row, a.headnode->triple.col, triples, count);
+        delete[] triples;
+        headnode = temp.headnode;
+        temp.headnode = NULL;
     }
+    return *this;
+}
 
-    iterator Begin() const { return iterator(head->link); } // 第一個有效項
-    iterator End() const { return iterator(head); }         // 繞一圈回到 head 即結束
-
-    //結束程式前delete 掉 av list 中暫存的所有記憶體
-    static void FreeAvailableList() {
-        while (av != NULL) {
-            ChainNode<T>* temp = av;
-            av = av->link;
-            delete temp;
-        }
+// *****矩陣相加 用雙指標合併兩個已排序的三元組陣列
+Matrix Matrix::operator+(const Matrix& b) const {
+    if (headnode->triple.row != b.headnode->triple.row ||
+        headnode->triple.col != b.headnode->triple.col) {
+        cout << "Matrix 無法相加\n";
+        return Matrix();
     }
+    Triple *ta = NULL, *tb = NULL;
+    int ca = 0, cb = 0;
+    CollectTriples(ta, ca);
+    b.CollectTriples(tb, cb);
 
-private:
-    ChainNode<T>* head;             //標頭節點
-    ChainNode<T>* last;             //指向最後一個節點，方便 O(1) 尾端插入與回收
-    static ChainNode<T>* av;        //靜態可用空間串列指標
-};
-
-//初始化靜態成員變數 av
-template <class T>
-ChainNode<T>* CircularListWithHeader<T>::av = NULL;
-
-
-//=====Term的結構與 Polynomial類別======
-template <class T>
-struct Term {
-    T coef;  //係數
-    int exp; //指數
-    //設定係數與指數並回傳
-    Term Set(T c, int e) {
-        coef = c;
-        exp = e;
-        return *this;
-    }
-};
-
-template <class T>
-class Polynomial {
-public:
-    // 預設建構子
-    Polynomial() {
-        poly.head->data.exp = -1;
-    }
-
-    //(c) 複製建構子(copy)
-    Polynomial(const Polynomial<T>& a) {
-        poly.head->data.exp = -1;
-        ChainIterator< Term<T> > ai = a.poly.Begin();
-        ChainIterator< Term<T> > aEnd = a.poly.End();
-        while (ai != aEnd) {
-            poly.InsertBack(*ai);
-            ai++;
-        }
-    }
-
-    //(d) 指定運算子
-    const Polynomial<T>& operator=(const Polynomial<T>& a) {
-        if (this != &a) { 
-            poly.Clear();
-            poly.head->data.exp = -1;
-            ChainIterator< Term<T> > ai = a.poly.Begin();
-            ChainIterator< Term<T> > aEnd = a.poly.End();
-            while (ai != aEnd) {
-                poly.InsertBack(*ai);
-                ai++;
+    Triple* res = (ca + cb > 0) ? new Triple[ca + cb] : NULL;
+    int i = 0, j = 0, k = 0;
+    while (i < ca && j < cb) {
+        if (ta[i].row < tb[j].row || (ta[i].row == tb[j].row && ta[i].col < tb[j].col)) {
+            res[k++] = ta[i++]; //A 的位置較前
+        } else if (ta[i].row > tb[j].row || (ta[i].row == tb[j].row && ta[i].col > tb[j].col)) {
+            res[k++] = tb[j++]; //B 的位置較前
+        } else {
+            //位置相同 數值相加，不為 0 才存入
+            int sum = ta[i].value + tb[j].value;
+            if (sum != 0) {
+                res[k].row = ta[i].row;
+                res[k].col = ta[i].col;
+                res[k].value = sum;
+                k++;
             }
+            i++;
+            j++;
         }
-        return *this;
+    }
+    //剩下未處理完的項目直接抄寫進去
+    while (i < ca) res[k++] = ta[i++];
+    while (j < cb) res[k++] = tb[j++];
+
+    Matrix result = BuildFromTriples(headnode->triple.row, headnode->triple.col, res, k);
+    delete[] ta;
+    delete[] tb;
+    delete[] res;
+    return result;
+}
+
+// *****矩陣相減 邏輯與相加相同，B 單獨出現時加負號
+Matrix Matrix::operator-(const Matrix& b) const {
+    if (headnode->triple.row != b.headnode->triple.row ||
+        headnode->triple.col != b.headnode->triple.col) {
+        cout << "Matrix 無法相減\n";
+        return Matrix();
+    }
+    Triple *ta = NULL, *tb = NULL;
+    int ca = 0, cb = 0;
+    CollectTriples(ta, ca);
+    b.CollectTriples(tb, cb);
+
+    Triple* res = (ca + cb > 0) ? new Triple[ca + cb] : NULL;
+    int i = 0, j = 0, k = 0;
+    while (i < ca && j < cb) {
+        if (ta[i].row < tb[j].row || (ta[i].row == tb[j].row && ta[i].col < tb[j].col)) {
+            res[k++] = ta[i++];
+        } else if (ta[i].row > tb[j].row || (ta[i].row == tb[j].row && ta[i].col > tb[j].col)) {
+            res[k].row = tb[j].row;
+            res[k].col = tb[j].col;
+            res[k].value = -tb[j].value;
+            k++;
+            j++;
+        } else {
+            int diff = ta[i].value - tb[j].value;
+            if (diff != 0) {
+                res[k].row = ta[i].row;
+                res[k].col = ta[i].col;
+                res[k].value = diff;
+                k++;
+            }
+            i++;
+            j++;
+        }
+    }
+    while (i < ca) res[k++] = ta[i++];
+    while (j < cb) {
+        res[k].row = tb[j].row;
+        res[k].col = tb[j].col;
+        res[k].value = -tb[j].value;
+        k++;
+        j++;
     }
 
-    //(e) 解構子
-    ~Polynomial() {}
+    Matrix result = BuildFromTriples(headnode->triple.row, headnode->triple.col, res, k);
+    delete[] ta;
+    delete[] tb;
+    delete[] res;
+    return result;
+}
 
-    //(f) 做 *this+b
-    Polynomial<T> operator+(const Polynomial<T>& b) const {
-        Term<T> temp;
-        ChainIterator< Term<T> > ai = poly.Begin();
-        ChainIterator< Term<T> > bi = b.poly.Begin();
-        Polynomial<T> c;
+// *****矩陣相乘 用 A 的列跟 B 的行做內積
+Matrix Matrix::operator*(const Matrix& b) const {
+    int rA = headnode->triple.row;
+    int cA = headnode->triple.col;
+    int rB = b.headnode->triple.row;
+    int cB = b.headnode->triple.col;
+    if (cA != rB) {
+        cout << "Matrix 無法相乘\n\n";
+        return Matrix();
+    }
 
-        while (1) {
-            int expA = ai->exp;
-            int expB = bi->exp;
-            if (expA == expB) {
-                if (expA == -1) return c; // 兩者同時回到標頭節點，代表全部處理完畢
-                T sum = ai->coef + bi->coef;
-                if (sum != 0) {           // 係數相加不為 0 才放入結果多項式
-                    c.poly.InsertBack(temp.Set(sum, expA));
+    //直接配置最大可能項數 rA * cB
+    int count = 0;
+    Triple* res = new Triple[rA * cB];
+
+    MatrixNode *rowA = headnode->right;
+    for (int i = 0; i < rA && rowA != headnode; i++, rowA = rowA->next) {
+        if (rowA->right == rowA) continue; //A 的第 i 列全是 0 就跳過
+        MatrixNode *colB = b.headnode->right;
+        for (int j = 0; j < cB && colB != b.headnode; j++, colB = colB->next) {
+            if (colB->down == colB) continue; //B 的第 j 行全是 0 就跳過
+            int sum = 0;
+            MatrixNode *pA = rowA->right; //沿著 A 的第 i 列往右
+            MatrixNode *pB = colB->down;  //沿著 B 的第 j 行往下
+            while (pA != rowA && pB != colB) {
+                if (pA->triple.col < pB->triple.row) {
+                    pA = pA->right;
+                } else if (pA->triple.col > pB->triple.row) {
+                    pB = pB->down;
+                } else {
+                    //當 A 的 col 等於 B 的 row 時才能相乘累加
+                    sum += pA->triple.value * pB->triple.value;
+                    pA = pA->right;
+                    pB = pB->down;
                 }
-                ai++;
-                bi++;
-            } else if (expA < expB) {     // b 的指數較大，先放入 b 的項
-                c.poly.InsertBack(temp.Set(bi->coef, expB));
-                bi++;
-            } else {                      // *this 的指數較大，先放入 *this 的項
-                c.poly.InsertBack(temp.Set(ai->coef, expA));
-                ai++;
+            }
+            if (sum != 0) {
+                res[count].row = i;
+                res[count].col = j;
+                res[count].value = sum;
+                count++;
             }
         }
     }
 
-    // (g) 做 *this-b 
-    Polynomial<T> operator-(const Polynomial<T>& b) const {
-        Term<T> temp;
-        ChainIterator< Term<T> > ai = poly.Begin();
-        ChainIterator< Term<T> > bi = b.poly.Begin();
-        Polynomial<T> c;
+    Matrix result = BuildFromTriples(rA, cB, res, count);
+    delete[] res;
+    return result;
+}
 
-        while (1) {
-            int expA = ai->exp;
-            int expB = bi->exp;
-            if (expA == expB) {
-                if (expA == -1) return c; // 兩者同時回到標頭節點
-                T diff = ai->coef - bi->coef;
-                if (diff != 0) {
-                    c.poly.InsertBack(temp.Set(diff, expA));
+// *****轉置矩陣 交換每個非零項的 row 與 col，並交換總行、列數後重建
+Matrix Matrix::Transpose() const {
+    if (!headnode) return Matrix();
+    int rows = headnode->triple.row;
+    int cols = headnode->triple.col;
+    int count = headnode->triple.value;
+
+    Triple* transposed = (count > 0) ? new Triple[count] : NULL;
+    int idx = 0;
+
+    //沿著原本的 row 依序掃描，再把 col 換成 row，並依 col (新 row) 順序重建
+    for (int j = 0; j < cols; j++) {
+        MatrixNode *curRow = headnode->right;
+        while (curRow != headnode) {
+            MatrixNode *cur = curRow->right;
+            while (cur != curRow) {
+                if (cur->triple.col == j) {
+                    transposed[idx].row = cur->triple.col;
+                    transposed[idx].col = cur->triple.row;
+                    transposed[idx].value = cur->triple.value;
+                    idx++;
                 }
-                ai++;
-                bi++;
-            } else if (expA < expB) {
-                c.poly.InsertBack(temp.Set(-(bi->coef), expB));
-                bi++;
-            } else {
-                c.poly.InsertBack(temp.Set(ai->coef, expA));
-                ai++;
+                cur = cur->right;
             }
+            curRow = curRow->next;
         }
     }
 
-    // (h) 做 *this * b (相乘)
-    Polynomial<T> operator*(const Polynomial<T>& b) const {
-        Polynomial<T> c;
-        Term<T> temp;
-        ChainIterator< Term<T> > ai = poly.Begin();
-        ChainIterator< Term<T> > aEnd = poly.End();
-        ChainIterator< Term<T> > bEnd = b.poly.End();
-
-        while (ai != aEnd) {
-            Polynomial<T> partial; //暫存 *this 的單一項乘上整個 b 的結果
-            ChainIterator< Term<T> > bi = b.poly.Begin();
-            while (bi != bEnd) {
-                T prodCoef = ai->coef * bi->coef;
-                int prodExp = ai->exp + bi->exp;
-                if (prodCoef != 0) {
-                    partial.poly.InsertBack(temp.Set(prodCoef, prodExp));
-                }
-                bi++;
-            }
-            c = c + partial; //累加並維持指數遞減順序
-            ai++;
-        }
-        return c;
-    }
-
-    //(i) 代入 x 求值(Evaluate)
-    float Evaluate(float x) const {
-        float ans = 0.0f;
-        ChainIterator< Term<T> > ai = poly.Begin();
-        ChainIterator< Term<T> > aEnd = poly.End();
-        while (ai != aEnd) {
-            ans += ai->coef * pow(x, ai->exp);
-            ai++;
-        }
-        return ans;
-    }
-
-    //(a) Input operator >>
-    friend istream& operator>>(istream& is, Polynomial<T>& x) {
-        x.poly.Clear();
-        Term<T> headerTerm;
-        headerTerm.Set(0, -1);
-        x.poly.SetHeaderData(headerTerm);
-
-        int n;
-        if (!(is >> n)) return is;
-
-        Term<T> temp;
-        for (int i = 0; i < n; i++) {
-            T c;
-            int e;
-            is >> c >> e;
-            if (c != 0) { // 過濾係數為 0 的無效項
-                x.poly.InsertBack(temp.Set(c, e));
-            }
-        }
-        return is;
-    }
-
-    // (b) Output operator <<
-    friend ostream& operator<<(ostream& os, const Polynomial<T>& x) {
-        // 若無任何非零項，直接輸出 0
-        if (x.poly.Size() == 0) {
-            os << "0";
-            return os;
-        }
-
-        ChainIterator< Term<T> > xi = x.poly.Begin();
-        ChainIterator< Term<T> > xEnd = x.poly.End();
-        bool isFirst = true;
-
-        while (xi != xEnd) {
-            T c = xi->coef;
-            int e = xi->exp;
-
-            //處理正負號顯示 (依正負印出 " + " 或 " - ")
-            if (isFirst) {
-                if (c < 0) os << "-";
-            } else {
-                if (c > 0) os << " + ";
-                else os << " - ";
-            }
-
-            T absC = (c < 0) ? -c : c; //取係數絕對值搭配前面的符號輸出
-
-            //依指數高到低決定輸出格式
-            if (e == 0) {	//常數 
-                os << absC;
-            } else if (e == 1) {	//一次項 
-                if (absC == 1) os << "X";
-                else os << absC << "X";
-            } else {
-                if (absC == 1) os << "X^" << e;	//高於一次項 
-                else os << absC << "X^" << e;
-            }
-
-            isFirst = false;
-            xi++;
-        }
-        return os;
-    }
-
-private:
-    CircularListWithHeader< Term<T> > poly;	//帶有標頭節點的環狀串列
-};
-
-// ==========================================
-
+    Matrix result = BuildFromTriples(cols, rows, transposed, count);
+    delete[] transposed;
+    return result;
+}
 
 int main() {
-    Polynomial<int> p1, p2;
+    Matrix A, B;
+    cout << "輸入 Matrix A (rows cols terms, then row col value):\n";
+    cin >> A;
+    cout << "輸入 Matrix B (rows cols terms, then row col value):\n";
+    cin >> B;
 
-    cout<<"=== 輸入多項式 P1 (格式: 項數n c1 e1 c2 e2 ...) ===\n";
-    cout<<"範例: 3 4 5 -2 2 7 0  (代表 4X^5 - 2X^2 + 7)\nP1=  ";
-    cin>>p1;
-
-    cout<<"\n=== 輸入多項式 P2 (格式: 項數n c1 e1 c2 e2 ...) ===\n";
-    cout<<"範例: 3 -4 5 5 2 3 1  (代表 -4X^5 + 5X^2 + 3X)\nP2=  ";
-    cin>>p2;
-
-    cout<<"\n-----------------------------------"<<endl;
-    cout<<"P1 = " << p1 << endl;
-    cout<<"P2 = " << p2 << endl;
-    cout<<"-----------------------------------"<<endl;
+    cout << "\n" << A << "\n" << B << "\n";
 
     int choice;
-    do {
-        cout<<"\n==============================\n選擇要執行的項目：\n";
-        cout<<"1. 多項式相加 (P1 + P2)\n";
-        cout<<"2. 多項式相減 (P1 - P2)\n";
-        cout<<"3. 多項式相乘 (P1 * P2)\n";
-        cout<<"4. 代入 x 計算值 (Evaluate)\n";
-        cout<<"0. 結束程式\n";
-        cout<<"請輸入選項 (0-4): ";
-        cin>>choice;
+    while (true) {
+        cout << "\n======== Matrix =======\n\n";
+        cout << "1. (A + B)\n";
+        cout << "2. (A - B)\n";
+        cout << "3. (A * B)\n";
+        cout << "4. Transpose\n";
+        cout << "5. Show A and B\n";
+        cout << "0. Exit\n";
+        cout << "選擇: ";
+        if (!(cin >> choice)) break;
 
+        cout << "\n";
         switch (choice) {
-            case 1: {
-                Polynomial<int> sum = p1 + p2;
-                cout << "\n>>> P1 + P2 = " << sum << "\n";
+            case 1:
+                cout << "A + B:\n" << (A + B) << "=======================\n";
                 break;
-            }
-            case 2: {
-                Polynomial<int> diff = p1 - p2;
-                cout << "\n>>> P1 - P2 = " << diff << "\n";
+            case 2:
+                cout << "A - B:\n" << (A - B) << "=======================\n";
                 break;
-            }
-            case 3: {
-                Polynomial<int> prod = p1 * p2;
-                cout << "\n>>> P1 * P2 = " << prod << "\n";
+            case 3:
+                cout << "A * B:\n" << (A * B) << "=======================\n";
                 break;
-            }
-            case 4: {
-                float x;
-                cout << "\n輸入要代入的 x 值: ";
-                cin >> x;
-                cout << "P1(" << x << ") = " << p1.Evaluate(x) << "\n";
-                cout << "P2(" << x << ") = " << p2.Evaluate(x) << "\n";
+            case 4:
+                cout << "轉置 A:\n" << A.Transpose() << "\n";
+                cout << "轉置 B:\n" << B.Transpose() << "=======================\n";
                 break;
-            }
+            case 5:
+                cout << "A:\n" << A << "\n";
+                cout << "B:\n" << B << "=======================\n";
+                break;
             case 0:
-                cout << "\n程式結束。\n";
-                break;
+                return 0;
             default:
-                cout << "\n無效的選項，重新選擇\n";
+                cout << "請重新選擇\n\n";
                 break;
         }
-    } while (choice != 0);
+    }
 
-    //釋放所有節點的記憶體
-    CircularListWithHeader< Term<int> >::FreeAvailableList();
     return 0;
 }
 ```
