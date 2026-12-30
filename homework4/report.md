@@ -565,8 +565,8 @@ int main() {
 ### 編譯與執行指令
 
 ```shell
-$ g++ -O2 Polynomial_Chain.cpp -o Polynomial_Chain.exe
-$ Polynomial_Chain.exe
+$ g++ -O2 Matrix.cpp -o Matrix.exe
+$ Matrix.exe
 ```
 
 
@@ -576,15 +576,13 @@ $ Polynomial_Chain.exe
 
 在這次做業中，使用"帶有標頭節點的環狀鏈結串列、可用空間串列"來實作多項式ADT的原因:
 
-1. **透過link指標首尾相接，新增節點更快速**  
-    一般單向串列的最後一個節點 link 會指向 NULL，加新資料時常要判斷是不是空串列；但環狀串列直接讓最後一個節點的 link 指回標頭節點(last->link = head)，變成一個封閉的圓圈。搭配 last 指標記住尾巴的位置，每次新增項次時，只要改寫 newNode->link 跟 last->link 就能直接接在尾端，不用從頭重找。
+1. **用 right、down、next 指標一次接好行列**
+    利用 union 讓表頭的 next 和元素的 triple 共用記憶體，建置時借用 next 暫存每行尾端，跑一圈就能同時接好橫向 right 跟縱向 down，最後串回 headnode 形成環狀。
 
-   
-2. **直接改接link指標回收記憶體(Available Space List)**  
-   以前刪除串列都要從頭到尾一個一個 delete，資料很多就會比較慢。作業裡用靜態指標 av 建了一個回收的地方，當多項式要清空或結束時，直接把整段串列頭尾的 link 接到 av (last->link = av; av = head->link;)，在 $O(1)$ 時間內就能一次把所有節點收起來，下次要新增多項式時直接從 av 拿來重複用，省去一直向系統重新要記憶體的時間。  
+2. **用 av 串列直接改接指標回收記憶體**
+    比起一個一個 delete，解構時直接逐列把整條 row 掛到靜態指標 av 前端，下次要建新矩陣時直接重複使用舊節點，省去反覆向系統要記憶體的時間。
 
-   
-3. **透過運算子多載(Operator Overloading)讓操作更直覺)**  
-   作業裡面重載了 >>、<<、+、-、* 還有 = 等等的運算子，讓多項式物件能像一般變數一樣直接用 cin >> p1、cout << p1 + p2 來輸入、計算與顯示結果，呼叫起來直覺好懂，也可以讓主程式的邏輯變得更乾淨。
+3. **運算子多載與直接走訪讓程式更直覺**
+    重載 >>、<<、+、-、*、= 後，矩陣能像一般變數一樣直接計算與輸出；乘法也直接沿著 A 的 right 和 B 的 down 做內積，不用再額外轉置 B。
 
 
